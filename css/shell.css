@@ -188,6 +188,22 @@
 /* The banner is sticky under the top bar, and on a phone it takes up to three lines: what takes focus must not end up under it */
 html.is-demo { scroll-padding-block-start: 156px; }
 
+/* The off-season mode, on every tab while it is on: a tone step, not a colour, because it is a state the person chose. */
+.offseason-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 10px 14px;
+  margin-block-end: 16px;
+  border-radius: var(--radius-sm);
+  background-color: var(--surface-2);
+}
+.offseason-banner[hidden] { display: none; }
+.offseason-text { min-width: 0; font-size: 15px; }
+.offseason-exit { width: auto; }
+
 main {
   max-width: 1120px;
   margin-inline: auto;

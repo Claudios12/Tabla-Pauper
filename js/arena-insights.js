@@ -1,18 +1,19 @@
 // Arena: the hero numbers and the findings on the Comparador.
 /* global CONFIG, State, Analytics, nf0, nf1, pct, plural, esc, MANA_NAME, deckInfo, pipsHtml,
-         deckNameHtml, shortDate, deckExtremes, localIsoDate, weekdayName, isStoreNight, Arena */
+         deckNameHtml, shortDate, deckExtremes, localIsoDate, weekdayName, isStoreNight, OFF_SEASON, seasonWords, Arena */
 
 Object.assign(Arena, {
   // ─────────────────────────────────────────────────────────────
   // HERO METRICS & INSIGHTS
   // ─────────────────────────────────────────────────────────────
   seasonLabel() {
-    return this.currentFilterSeason === 'all' ? 'todas las temporadas' : this.currentFilterSeason;
+    return this.currentFilterSeason === 'all' ? 'todas las temporadas' : seasonWords(this.currentFilterSeason);
   },
 
-  // For sentences like "Aún no hay torneos en 2026-2": nothing is added when every season is on screen.
+  // For sentences like "Aún no hay torneos en 2026-2" ("… fuera de temporada"): nothing is added when every season is on screen.
   inSeason() {
-    return this.currentFilterSeason === 'all' ? '' : ` en ${this.currentFilterSeason}`;
+    if (this.currentFilterSeason === 'all') return '';
+    return this.currentFilterSeason === OFF_SEASON ? ' fuera de temporada' : ` en ${this.currentFilterSeason}`;
   },
 
   // League nights left until the next closing date, whichever season it belongs to, counted on the weekday the league plays.

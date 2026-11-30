@@ -179,6 +179,7 @@ legend { padding: 0; margin-block-end: 8px; }
   transition: background-color .15s;
 }
 .toggle-row:hover { background-color: var(--surface-3); }
+.offseason-row { margin-block-end: 14px; }
 .toggle-title { display: block; font-size: 15px; font-weight: 500; }
 .toggle-hint {
   display: block;

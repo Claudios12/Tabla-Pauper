@@ -1,5 +1,5 @@
 // Arena: the General tab (how the league is going and where you stand) and the table the scan reads.
-/* global CONFIG, State, Analytics, League, nf0, nf1, plural, esc, seasonOf, deckInfo, isStoreNight, isIsoDate, TRASH_ICON, Arena */
+/* global CONFIG, State, Analytics, League, nf0, nf1, plural, esc, seasonOf, deckInfo, isStoreNight, isIsoDate, OFF_SEASON, isOffSeason, TRASH_ICON, Arena */
 
 Object.assign(Arena, {
   // The standings the scan read, held until the tournament is saved: [{ name, pts, wl, flags }], and what it noted about them.
@@ -16,9 +16,10 @@ Object.assign(Arena, {
   // ─────────────────────────────────────────────────────────────
   // GENERAL TAB
   // ─────────────────────────────────────────────────────────────
-  // The league is counted per season: with every season on screen, it shows today's.
+  // The league is counted per season: with every season on screen, or the tournaments out of season (which have no league), it
+  // shows today's.
   leagueSeason() {
-    return this.currentFilterSeason === 'all' ? CONFIG.CURRENT_SEASON : this.currentFilterSeason;
+    return this.currentFilterSeason === 'all' || this.currentFilterSeason === OFF_SEASON ? CONFIG.CURRENT_SEASON : this.currentFilterSeason;
   },
 
   // Building the table is the costliest thing the app does, so it is only built while the tab is on screen: switching to
@@ -110,6 +111,7 @@ Object.assign(Arena, {
     if (me && me.mark === 'in') html += ` Ya estás asegurado: nadie puede dejarte fuera.`;
     if (me && me.mark === 'out') html += ` Ya no alcanzas el top ${top}, ni ganando todo lo que queda.`;
     if (this.currentFilterSeason === 'all') html += ` Con todas las temporadas a la vista, aquí se muestra la actual.`;
+    if (this.currentFilterSeason === OFF_SEASON) html += ` Fuera de temporada no hay liga: esos torneos cuentan solo para tus mazos, así que aquí se muestra la temporada actual.`;
     sub.innerHTML = html;
   },
 
@@ -688,7 +690,8 @@ Object.assign(Arena, {
     const iso = document.getElementById("log-date")?.value ?? '';
     if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null;
     const season = seasonOf(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)));
-    const same = State.historic.filter(item => item.isoDate === iso && item.season === season && item.deck && item.deck !== "No participó");
+    // A tournament of that day saved out of season is that day's too: a table read for it must not become a second tournament.
+    const same = State.historic.filter(item => item.isoDate === iso && (item.season === season || isOffSeason(item)) && item.deck && item.deck !== "No participó");
     return same.find(item => Array.isArray(item.playerResults) && item.playerResults.length) || same[0] || null;
   },
 
@@ -811,7 +814,8 @@ Object.assign(Arena, {
     const merged = League.mergeStored(entry.playerResults || [], incoming);
     entry.playerResults = merged.rows;
     // A night made from the store's table for this day gives way to the tournament's own table, and brings what it lacks.
-    const madeNight = State.historic.find(item => isStoreNight(item) && item.isoDate === entry.isoDate);
+    // (Not for a tournament out of season: the store's night stays the league's.)
+    const madeNight = isOffSeason(entry) ? null : State.historic.find(item => isStoreNight(item) && item.isoDate === entry.isoDate);
     if (madeNight) {
       const same = League.who(State.historic.filter(item => item.season === entry.season));
       entry.playerResults = League.absorb(entry.playerResults, madeNight.playerResults, same).rows;

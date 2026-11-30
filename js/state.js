@@ -1,5 +1,5 @@
 // What is saved on this device: history, deleted decks, season end dates, how many qualify in each season, and who the person is.
-/* global CONFIG, Analytics, League, Demo, cleanSeasonEnds, cleanSeasonTop, cleanProfile, cleanNameLinks, cleanRounds, cleanMonthsLog, isIsoDate, isStoreNight */
+/* global CONFIG, Analytics, League, Demo, cleanSeasonEnds, cleanSeasonTop, cleanProfile, cleanNameLinks, cleanRounds, cleanMonthsLog, isIsoDate, isStoreNight, isOffSeason, OFF_SEASON */
 /* exported State */
 
 // ══════════════════════════════════════════════════════════════════
@@ -16,7 +16,8 @@ const State = {
   seasonTop: {},
   // Who the person is: the name they appear under on the standings screens (several spellings may be separated by commas)
   // and the weekday their league plays, 0 (Sunday) to 6, or null while they have not said.
-  profile: { name: '', leagueDay: null },
+  // offSeason: the off-season mode is on (what is saved goes outside every season, see OFF_SEASON).
+  profile: { name: '', leagueDay: null, offSeason: false },
   // What the person decided about names the page could not settle: { same: [[keyA, keyB]], apart: [[keyA, keyB]] }, name keys as
   // League.nameKey writes them. It lives under its own key, so the release before this one, which knows nothing of it, ignores it.
   nameLinks: { same: [], apart: [] },
@@ -35,6 +36,11 @@ const State = {
   // The nights made from the store's table are kept apart from the history (see save).
   storeNightsKey() {
     return CONFIG.isTestMode ? 'pauper_test_arena_store_nights' : 'pauper_arena_store_nights';
+  },
+
+  // The tournaments played out of season are kept apart from the history too (see save), for the same reason.
+  offSeasonKey() {
+    return CONFIG.isTestMode ? 'pauper_test_arena_offseason' : 'pauper_arena_offseason';
   },
 
   deletedKey() {
@@ -183,7 +189,7 @@ const State = {
     try {
       stored = JSON.parse(localStorage.getItem(this.profileKey()));
     } catch (e) {}
-    this.profile = cleanProfile(stored) || { name: '', leagueDay: null };
+    this.profile = cleanProfile(stored) || { name: '', leagueDay: null, offSeason: false };
     League.identify(this.profile.name);
   },
 
@@ -198,7 +204,8 @@ const State = {
     const seen = Array.from({ length: 7 }, () => ({ count: 0, last: '' }));
     this.historic.forEach(item => {
       // Only the person's own tournaments say which day their league plays: a night made from the store's table could be on a proposed date.
-      if (!item || isStoreNight(item) || !isIsoDate(item.isoDate)) return;
+      // Nor does a tournament out of season, which may be played on another day.
+      if (!item || isStoreNight(item) || isOffSeason(item) || !isIsoDate(item.isoDate)) return;
       const [y, m, d] = item.isoDate.split('-').map(Number);
       const slot = seen[new Date(y, m - 1, d).getDay()];
       slot.count++;
@@ -228,7 +235,7 @@ const State = {
     this.saveNameLinks();
     this.monthsLog = {};
     this.saveMonthsLog();
-    this.profile = { name: '', leagueDay: null };
+    this.profile = { name: '', leagueDay: null, offSeason: false };
     League.identify('');
     this.saveDeletedDecks();
     this.saveSeasonEnds();
@@ -284,7 +291,7 @@ const State = {
 
   // What the test mode left under its own keys.
   clearTestData() {
-    ['historic', 'store_nights', 'deleted_decks', 'season_ends', 'season_top', 'profile', 'name_links', 'draft', 'months_log'].forEach(name => {
+    ['historic', 'store_nights', 'offseason', 'deleted_decks', 'season_ends', 'season_top', 'profile', 'name_links', 'draft', 'months_log'].forEach(name => {
       try { localStorage.removeItem(`pauper_test_arena_${name}`); } catch (e) {}
     });
   },
@@ -423,9 +430,19 @@ const State = {
   // app still sees them in `historic`. An older release of the app (the page rolled back to it) reads only the history key: it never
   // shows them as nights the person missed, and they are all still here when the page comes back.
   readStoreNights() {
+    return this.readApart(this.storeNightsKey());
+  },
+
+  // The tournaments out of season, under their own key: a release before the off-season mode reads only the history key, so it never
+  // counts them in a season. Whatever that key holds is out of season.
+  readOffSeason() {
+    return this.readApart(this.offSeasonKey()).map(item => ({ ...item, season: OFF_SEASON }));
+  },
+
+  readApart(key) {
     try {
-      const stored = JSON.parse(localStorage.getItem(this.storeNightsKey()));
-      return Array.isArray(stored) ? this.fillIsoDates(stored.filter(item => item && typeof item === 'object')) : [];
+      const stored = JSON.parse(localStorage.getItem(key));
+      return Array.isArray(stored) ? this.fillIsoDates(stored.filter(item => item && typeof item === 'object' && typeof item.deck === 'string')) : [];
     } catch (e) {
       return [];
     }
@@ -434,9 +451,12 @@ const State = {
   save() {
     try {
       const nights = this.historic.filter(isStoreNight);
-      localStorage.setItem(this.historicKey(), JSON.stringify(this.historic.filter(item => !isStoreNight(item))));
+      const off = this.historic.filter(item => isOffSeason(item) && !isStoreNight(item));
+      localStorage.setItem(this.historicKey(), JSON.stringify(this.historic.filter(item => !isStoreNight(item) && !isOffSeason(item))));
       if (nights.length) localStorage.setItem(this.storeNightsKey(), JSON.stringify(nights));
       else localStorage.removeItem(this.storeNightsKey());
+      if (off.length) localStorage.setItem(this.offSeasonKey(), JSON.stringify(off));
+      else localStorage.removeItem(this.offSeasonKey());
       localStorage.setItem('pauper_arena_version', CONFIG.DATA_VERSION);
       localStorage.setItem('pauper_arena_last_update', new Date().toISOString());
     } catch (e) {
@@ -469,6 +489,7 @@ const State = {
     let stored = null;
     // Read before the history, so a history that cannot be read does not take the nights made from the store's table with it.
     const nights = this.readStoreNights();
+    const off = this.readOffSeason();
     try {
       this.loadDeletedDecks();
       this.loadSeasonEnds();
@@ -505,7 +526,7 @@ const State = {
     }
     // A night an earlier save left in the history itself is not taken twice.
     const held = new Set(this.historic.filter(isStoreNight).map(item => JSON.stringify(item)));
-    this.historic = this.historic.concat(nights.filter(item => !held.has(JSON.stringify(item))));
+    this.historic = this.historic.concat(nights.filter(item => !held.has(JSON.stringify(item))), off);
     // Starting from an empty history writes nothing the person made, so a refused write here is not news.
     this.writeFailed = false;
   }

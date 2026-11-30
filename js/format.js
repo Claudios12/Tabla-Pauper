@@ -5,7 +5,7 @@
          deltaHtml, localIsoDate, seasonOf, SEASON_FORMAT, nextSeason, seasonEndBounds, isIsoDate,
          cleanSeasonEnds, cleanSeasonTop, longDate, deckNameWithColours, weekdayName, cleanProfile,
          PROFILE_NAME_MAX, isStoreNight, tournamentType, countEntries, cleanNameLinks, cleanRounds, cleanMonthsLog,
-         pictureDayOff */
+         pictureDayOff, OFF_SEASON, isOffSeason, seasonTitle, seasonWords */
 
 // ══════════════════════════════════════════════════════════════════
 // DISPLAY HELPERS (formatting, deck names as mana pips)
@@ -120,6 +120,14 @@ const cleanMonthsLog = (raw) => {
 
 const isStoreNight = (item) => !!item && item.source === 'store' && item.deck === 'No participó';
 
+// A tournament played while the league is in pause (the "modo fuera de temporada"): it counts for the person's decks, never for a
+// season, so its season is this word instead of one, and every screen that filters by season leaves it out by itself.
+const OFF_SEASON = 'fuera';
+const isOffSeason = (item) => !!item && item.season === OFF_SEASON;
+// A season as a heading ("Temporada 2026-2", "Fuera de temporada") and inside a sentence ("en 2026-2", "en fuera de temporada").
+const seasonTitle = (season) => (season === OFF_SEASON ? 'Fuera de temporada' : `Temporada ${season}`);
+const seasonWords = (season) => (season === OFF_SEASON ? 'fuera de temporada' : season);
+
 // How a tournament's points are called wherever one is saved or changed: good, bad or normal.
 const tournamentType = (pts) => (pts >= CONFIG.BENCHMARKS.TYPE_GOOD_PTS ? 'good' : (pts <= CONFIG.BENCHMARKS.TYPE_BAD_PTS ? 'bad' : 'normal'));
 
@@ -141,10 +149,10 @@ function logRowHtml(item, opts = {}) {
   let title, sub;
   if (mode === 'date') {
     title = `<span class="title-text">${date}</span>`;
-    sub = notes || (opts.showSeason ? esc(item.season || '') : '');
+    sub = notes || (opts.showSeason ? esc(seasonWords(item.season || '')) : '');
   } else {
     title = deckNameHtml(item.deck);
-    sub = [date, opts.showSeason ? esc(item.season || '') : '', notes].filter(Boolean).join(' · ');
+    sub = [date, opts.showSeason ? esc(seasonWords(item.season || '')) : '', notes].filter(Boolean).join(' · ');
   }
   const pts = item.pts === '—' || item.pts === undefined || item.pts === null ? '—' : `${nf0.format(Number(item.pts))} pts`;
   const pencil = opts.delIdx !== undefined && !store
@@ -285,7 +293,8 @@ function cleanProfile(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const name = typeof raw.name === 'string' ? raw.name.replace(/\s+/g, ' ').trim().slice(0, PROFILE_NAME_MAX) : '';
   const day = Number.isInteger(raw.leagueDay) && raw.leagueDay >= 0 && raw.leagueDay <= 6 ? raw.leagueDay : null;
-  return { name, leagueDay: day };
+  // The off-season mode: while it is on, what the person saves goes outside every season (see OFF_SEASON).
+  return { name, leagueDay: day, offSeason: raw.offSeason === true };
 }
 
 const longDate = (iso) => new Intl.DateTimeFormat('es', { day: 'numeric', month: 'long', year: 'numeric' }).format(Analytics.parseDate(iso));

@@ -1,6 +1,6 @@
 // Arena: the Registrar form, its live preview and the OCR scan.
 /* global CONFIG, State, Analytics, League, pct, plural, deckInfo, logRowHtml, localIsoDate, seasonOf,
-         isStoreNight, tournamentType, cleanRounds, esc, isIsoDate, Arena */
+         isStoreNight, tournamentType, cleanRounds, esc, isIsoDate, OFF_SEASON, isOffSeason, seasonWords, seasonTitle, Arena */
 
 Object.assign(Arena, {
   // ─────────────────────────────────────────────────────────────
@@ -31,9 +31,11 @@ Object.assign(Arena, {
     let pts = val("log-pts");
     if (pts === '' && hasRecord) pts = Analytics.calculatePoints(parseInt(w, 10) || 0, parseInt(d, 10) || 0);
 
-    const season = dateVal ? seasonOf(Number(dateVal.slice(0, 4)), Number(dateVal.slice(5, 7))) : CONFIG.CURRENT_SEASON;
+    const season = this.offSeasonFor(dateVal).on ? OFF_SEASON
+      : (dateVal ? seasonOf(Number(dateVal.slice(0, 4)), Number(dateVal.slice(5, 7))) : CONFIG.CURRENT_SEASON);
     const seasonTag = document.getElementById("logger-season-tag");
-    if (seasonTag) seasonTag.textContent = season;
+    if (seasonTag) seasonTag.textContent = seasonTitle(season);
+    this.renderOffSeason();
     // A table that goes to a tournament already saved adds no tournament: the preview shows the saved one, which does not change.
     const target = this.scanTarget();
     el.innerHTML = target
@@ -253,7 +255,8 @@ Object.assign(Arena, {
     const entry = {
       date: `${dayNum} ${CONFIG.MONTHS_ABBR[m - 1]}`,
       isoDate: dateVal,
-      season: seasonOf(y, m),
+      // Out of season (the mode, or a day after its season closed): it counts for the deck, never for a season.
+      season: this.offSeasonFor(dateVal).on ? OFF_SEASON : seasonOf(y, m),
       deck: selectedDeck,
       rank: rankVal,
       pts: ptsVal,
@@ -270,7 +273,7 @@ Object.assign(Arena, {
     const before = this.snapshot();
     // A night made from the store's table for this day gives way to the person's own table, and brings what that one lacks: the
     // store's retos and the players the scan missed (the person's own points stay).
-    const madeNight = tableRows.length ? State.historic.find(item => isStoreNight(item) && item.isoDate === dateVal) : null;
+    const madeNight = tableRows.length && !isOffSeason(entry) ? State.historic.find(item => isStoreNight(item) && item.isoDate === dateVal) : null;
     let absorbed = null;
     if (madeNight) {
       // Who of the store's night is who in this table is the league's call (the names the person joined count).
@@ -326,13 +329,14 @@ Object.assign(Arena, {
     const next = Analytics.computeDeckStats(selectedDeck, inSeason(State.historic));
     let effect = '';
     if (next.totalMatches > 0) {
-      if (prev.totalMatches === 0) effect = ` Primer torneo de este mazo en ${entry.season}: ${pct(next.winRate)} de victorias.`;
-      else if (Analytics.roundPct(prev.winRate) === Analytics.roundPct(next.winRate)) effect = ` Su % de victorias en ${entry.season} se mantiene en ${pct(next.winRate)}.`;
-      else effect = ` Su % de victorias en ${entry.season} pasa de ${pct(prev.winRate)} a ${pct(next.winRate)}.`;
+      const where = seasonWords(entry.season);
+      if (prev.totalMatches === 0) effect = ` Primer torneo de este mazo ${isOffSeason(entry) ? '' : 'en '}${where}: ${pct(next.winRate)} de victorias.`;
+      else if (Analytics.roundPct(prev.winRate) === Analytics.roundPct(next.winRate)) effect = ` Su % de victorias ${isOffSeason(entry) ? '' : 'en '}${where} se mantiene en ${pct(next.winRate)}.`;
+      else effect = ` Su % de victorias ${isOffSeason(entry) ? '' : 'en '}${where} pasa de ${pct(prev.winRate)} a ${pct(next.winRate)}.`;
     }
     const absorbedNote = absorbed ? ` La noche de ese día creada con la tabla de la tienda se juntó con tu tabla: ${plural(absorbed.retos, 'reto', 'retos')} y ${plural(absorbed.added, 'jugador', 'jugadores')} que tu captura no traía.` : '';
     const tableNote = tableRows.length ? ` Tabla de ${plural(tableRows.length, 'jugador', 'jugadores')} guardada.${omitted ? ` ${omitted === 1 ? '1 fila sin puntos no se guardó' : `${omitted} filas sin puntos no se guardaron`}.` : ''}` : '';
-    this.notify(`Torneo guardado: ${deckInfo(selectedDeck).name} · ${entry.wl} · ${ptsVal} pts.${effect}${tableNote}${absorbedNote}`, {
+    this.notify(`Torneo guardado${isOffSeason(entry) ? ' fuera de temporada (no cuenta para la liga)' : ''}: ${deckInfo(selectedDeck).name} · ${entry.wl} · ${ptsVal} pts.${effect}${tableNote}${absorbedNote}`, {
       action: {
         label: 'Deshacer',
         run: () => {
