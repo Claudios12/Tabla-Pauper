@@ -1,5 +1,5 @@
 // Arena: the Historial list and its deck filter.
-/* global State, Analytics, League, plural, countEntries, esc, TRASH_ICON, deckInfo, deckNameHtml, logRowHtml, isStoreNight, isIsoDate, tournamentType, Arena */
+/* global State, Analytics, League, plural, countEntries, esc, TRASH_ICON, deckInfo, deckNameHtml, logRowHtml, isStoreNight, isIsoDate, tournamentType, seasonOf, seasonTitle, seasonWords, isOffSeason, OFF_SEASON, Arena */
 
 Object.assign(Arena, {
   // ─────────────────────────────────────────────────────────────
@@ -46,7 +46,12 @@ Object.assign(Arena, {
     // Where the pencil sat in its list, so focus comes back to the same row once the list is drawn again.
     const host = button && button.closest("#full-history-list, #deck-detail-content");
     this._editSpot = { host: host ? host.id : null, pos: host ? [...host.querySelectorAll(".js-edit-tournament")].indexOf(button) : -1 };
-    document.getElementById("ed-body").textContent = `Torneo del ${item.date} (${item.season}). La fecha no se cambia: si es otro día, elimínalo y regístralo de nuevo.`;
+    document.getElementById("ed-body").textContent = `Torneo del ${item.date} (${seasonWords(item.season)}). La fecha no se cambia: si es otro día, elimínalo y regístralo de nuevo.`;
+    // Out of season or in its season: a tournament saved on the wrong side moves with this switch (a day with no real date cannot
+    // say which season it is of, so it stays where it is).
+    const off = document.getElementById("ed-offseason");
+    off.checked = isOffSeason(item);
+    off.disabled = !isIsoDate(item.isoDate);
     const decks = State.decksList.includes(item.deck) ? State.decksList : [item.deck, ...State.decksList];
     document.getElementById("ed-deck").innerHTML = decks.map(deck => `<option value="${esc(deck)}">${esc(deckInfo(deck).name)}</option>`).join('');
     document.getElementById("ed-deck").value = item.deck;
@@ -182,13 +187,17 @@ Object.assign(Arena, {
     item.pts = pts;
     item.type = tournamentType(pts);
     item.notes = val("ed-notes");
+    const off = document.getElementById("ed-offseason");
+    const moved = !off.disabled && off.checked !== isOffSeason(item);
+    if (moved) item.season = off.checked ? OFF_SEASON : seasonOf(Number(item.isoDate.slice(0, 4)), Number(item.isoDate.slice(5, 7)));
     document.getElementById("edit-dialog").close();
     State.syncDecksList();
     State.save();
     this.populateDeckPickers();
     this.refreshAll();
     this.refocusEdit();
-    this.notify(`Torneo del ${item.date} guardado con los cambios.`, {
+    const where = moved ? (isOffSeason(item) ? ' Ahora está fuera de temporada: cuenta para tu mazo, no para la liga.' : ` Ahora cuenta para la temporada ${item.season}.`) : '';
+    this.notify(`Torneo del ${item.date} guardado con los cambios.${where}`, {
       action: { label: 'Deshacer', run: () => { this.restoreSnapshot(before); this.refocusEdit(); this.notify('Torneo como estaba.'); } }
     });
   },
@@ -296,7 +305,7 @@ Object.assign(Arena, {
     container.innerHTML = seasons.map(season => {
       const rows = sortedEntries.filter(item => item.season === season);
       const head = seasons.length > 1
-        ? `<h3 class="group-label">Temporada ${esc(season)} · ${countEntries(rows)}</h3>`
+        ? `<h3 class="group-label">${esc(seasonTitle(season))} · ${countEntries(rows)}</h3>`
         : '';
       return head + `<ul class="log">` + rows.map(item =>
         logRowHtml(item, { mode: 'deck', fresh: item === this._fresh, delIdx: State.historic.indexOf(item) })

@@ -1,5 +1,5 @@
-// Arena: who the person is (name and league day), the welcome a first visit sees, the sample league, and the Gemini key.
-/* global State, League, Gemini, weekdayName, cleanProfile, Arena */
+// Arena: who the person is (name, league day, off-season mode), the welcome a first visit sees, the sample league, and the Gemini key.
+/* global State, League, Gemini, CONFIG, weekdayName, cleanProfile, seasonOf, isIsoDate, longDate, Arena */
 
 Object.assign(Arena, {
   // ─────────────────────────────────────────────────────────────
@@ -61,7 +61,7 @@ Object.assign(Arena, {
     input.removeAttribute("aria-invalid");
     const day = document.getElementById("lg-day").value;
     const before = this.snapshot();
-    State.profile = cleanProfile({ name, leagueDay: day === '' ? null : Number(day) });
+    State.profile = cleanProfile({ name, leagueDay: day === '' ? null : Number(day), offSeason: State.profile.offSeason });
     State.saveProfile();
     League.identify(State.profile.name);
     document.getElementById("league-dialog").close();
@@ -85,6 +85,69 @@ Object.assign(Arena, {
     const automatic = !Number.isInteger(State.profile.leagueDay);
     const dayText = day === null ? 'sin elegir' : `${weekdayName(day)}${automatic ? ' (el día de la mayoría de tus torneos)' : ''}`;
     el.textContent = `Nombre: ${State.profile.name || 'sin escribir'}. Día de la liga: ${dayText}.`;
+  },
+
+  // ─────────────────────────────────────────────────────────────
+  // FUERA DE TEMPORADA: while the league is in pause the person still plays, and those tournaments count for their decks but never
+  // for a season (this one, closed, or the next, not begun). The mode is State.profile.offSeason; a tournament after its season's
+  // closing date is out of season too, unless the person says it counts (a choice for that day only).
+  // ─────────────────────────────────────────────────────────────
+  // Whether a tournament of that day goes out of season, and why: 'mode', 'closed' (its season closed before it), or ''.
+  offSeasonFor(iso) {
+    if (this._offChoice && this._offChoice.iso === iso) return { on: this._offChoice.on, why: 'chosen' };
+    if (State.profile.offSeason) return { on: true, why: 'mode' };
+    if (isIsoDate(iso)) {
+      const end = State.seasonEnds[seasonOf(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)))];
+      if (end && iso > end) return { on: true, why: 'closed', end };
+    }
+    return { on: false, why: '' };
+  },
+
+  // The mode itself (Historial's switch and the banner's button). Undoable.
+  setOffSeasonMode(on) {
+    if (State.profile.offSeason === on) { this.renderOffSeason(); return; }
+    const before = this.snapshot();
+    State.profile = cleanProfile({ ...State.profile, offSeason: on });
+    State.saveProfile();
+    this._offChoice = null;
+    this.refreshAll();
+    this.notify(on
+      ? 'Modo fuera de temporada: los torneos que registres cuentan para tus mazos, no para la liga ni para ninguna temporada.'
+      : 'Volviste a la temporada: los torneos que registres cuentan para la liga.', {
+      action: { label: 'Deshacer', run: () => { this.restoreSnapshot(before); this.notify(on ? 'El modo fuera de temporada se quitó.' : 'Sigues fuera de temporada.'); } }
+    });
+  },
+
+  // The switch in Registrar, for the tournament being written. Turning it on turns the mode on (it stays for the next tournaments);
+  // turning it off turns the mode off, and on a day after its season closed it says this one counts.
+  toggleLogOffSeason(input) {
+    const iso = document.getElementById("log-date")?.value ?? '';
+    const on = input.checked;
+    this._offChoice = null;
+    if (State.profile.offSeason !== on) this.setOffSeasonMode(on);
+    if (this.offSeasonFor(iso).on !== on) this._offChoice = { iso, on };
+    this.renderOffSeason();
+    this.renderLogPreview();
+    input.focus({ preventScroll: true });
+  },
+
+  // The banner on every tab, the Historial switch and the Registrar switch with what it means for the date in the form.
+  renderOffSeason() {
+    const mode = State.profile.offSeason === true;
+    const banner = document.getElementById("offseason-banner");
+    if (banner) banner.hidden = !mode;
+    const toggle = document.getElementById("offseason-toggle");
+    if (toggle) toggle.checked = mode;
+    const input = document.getElementById("log-offseason");
+    const hint = document.getElementById("log-offseason-hint");
+    if (!input || !hint) return;
+    const iso = document.getElementById("log-date")?.value ?? '';
+    const state = this.offSeasonFor(iso);
+    input.checked = state.on;
+    const season = isIsoDate(iso) ? seasonOf(Number(iso.slice(0, 4)), Number(iso.slice(5, 7))) : CONFIG.CURRENT_SEASON;
+    if (state.why === 'closed') hint.textContent = `La temporada ${season} cerró el ${longDate(state.end)}: este torneo cuenta para tus mazos, no para la liga. Quítalo si sí cuenta.`;
+    else if (state.on) hint.textContent = 'Cuenta para tus mazos, no para la liga ni para ninguna temporada. Sigue así en los próximos torneos hasta que lo quites.';
+    else hint.textContent = `Cuenta para la temporada ${season}. Márcalo cuando la liga esté en pausa: el torneo cuenta para tus mazos y nada más.`;
   },
 
   // ─────────────────────────────────────────────────────────────

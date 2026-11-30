@@ -92,7 +92,7 @@ Object.assign(Arena, {
     const all = State.historic.filter(i => i.deck && i.deck.trim().toLowerCase() === key);
     // The page shows one season; the deletion reaches all of them. Say both numbers.
     const inSeason = this.currentFilterSeason === 'all' ? null : all.filter(i => i.season === this.currentFilterSeason).length;
-    const scope = (inSeason !== null && inSeason !== all.length) ? ` (${inSeason} en ${this.currentFilterSeason})` : '';
+    const scope = (inSeason !== null && inSeason !== all.length) ? ` (${inSeason} ${this.inSeason().trim()})` : '';
     let body;
     if (all.length === 0) body = 'Este mazo no tiene torneos registrados. Podrás deshacerlo unos segundos después.';
     else if (all.length === 1) body = 'Se borrará también su único torneo del historial. Podrás deshacerlo unos segundos después.';

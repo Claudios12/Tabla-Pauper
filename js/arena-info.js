@@ -22,7 +22,7 @@ const STAT_INFO = Object.freeze({
   count: {
     title: 'Torneos',
     what: 'Cuántos torneos jugaste.',
-    how: 'Los torneos que guardaste en la temporada que ves arriba (o en todas, si eliges «Todas»). No cuentan las noches marcadas «No participó» ni las noches creadas con la tabla del mes de la tienda.'
+    how: 'Los torneos que guardaste en la temporada que ves arriba (o en todas, si eliges «Todas»). No cuentan las noches marcadas «No participó» ni las noches creadas con la tabla del mes de la tienda. Los torneos fuera de temporada salen en «Todas» y en «Fuera de temporada», nunca dentro de una temporada.'
   },
   record: {
     title: 'Partidas (W-L-D)',

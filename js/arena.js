@@ -1,5 +1,5 @@
 // The screen controller (Arena): start-up, season picker, deck pickers and cross-window sync.
-/* global CONFIG, State, Analytics, deckInfo, deckNameWithColours, SEASON_FORMAT, ResizeObserver */
+/* global CONFIG, State, Analytics, deckInfo, deckNameWithColours, SEASON_FORMAT, OFF_SEASON, isOffSeason, seasonTitle, ResizeObserver */
 /* exported Arena */
 
 // ══════════════════════════════════════════════════════════════════
@@ -33,8 +33,9 @@ const Arena = {
     this.updateNavLinks();
     const form = document.getElementById('pg-logger');
     if (form) {
-      // The list that says where a scanned table goes is read when it changes: a redraw on its "input" event would put the old choice back first.
-      form.addEventListener('input', (e) => { if (e.target.id !== 'ocr-target') this.renderLogPreview(); });
+      // The list that says where a scanned table goes, and the off-season switch, are read when they change: a redraw on their "input"
+      // event would put the old choice back first.
+      form.addEventListener('input', (e) => { if (e.target.id !== 'ocr-target' && e.target.id !== 'log-offseason') this.renderLogPreview(); });
       form.addEventListener('change', () => this.renderLogPreview());
     }
     const wrap = document.getElementById('points-chart');
@@ -50,7 +51,7 @@ const Arena = {
   // Another window saved: take in what it stored, or this one would overwrite it on its next save.
   onStorageChange(e) {
     if (e.storageArea !== localStorage) return;
-    if (e.key !== null && ![State.historicKey(), State.storeNightsKey(), State.deletedKey(), State.seasonEndsKey(), State.seasonTopKey(), State.profileKey(), State.nameLinksKey(), State.monthsLogKey()].includes(e.key)) return;
+    if (e.key !== null && ![State.historicKey(), State.storeNightsKey(), State.offSeasonKey(), State.deletedKey(), State.seasonEndsKey(), State.seasonTopKey(), State.profileKey(), State.nameLinksKey(), State.monthsLogKey()].includes(e.key)) return;
     clearTimeout(this._syncTimer);
     this._syncTimer = setTimeout(() => this.syncFromStorage(), 50);
   },
@@ -82,10 +83,12 @@ const Arena = {
     return State.historic.filter(item => item.season === this.currentFilterSeason);
   },
 
-  // Today's season plus every well-formed season found in the data. Anything else a backup carries
-  // in its season field is never offered, so it cannot become the active filter or end up in the URL.
+  // Today's season plus every well-formed season found in the data, and "fuera de temporada" when a tournament was played out of
+  // season. Anything else a backup carries in its season field is never offered, so it cannot become the active filter or end up in the URL.
   knownSeasons() {
-    return new Set([CONFIG.CURRENT_SEASON, ...State.historic.map(item => item.season)].filter(s => SEASON_FORMAT.test(s)));
+    const seasons = new Set([CONFIG.CURRENT_SEASON, ...State.historic.map(item => item.season)].filter(s => SEASON_FORMAT.test(s)));
+    if (State.historic.some(isOffSeason)) seasons.add(OFF_SEASON);
+    return seasons;
   },
 
   // The picker lists "all" and each known season, newest first; the one on screen stays listed even when empty.
@@ -94,14 +97,15 @@ const Arena = {
     if (!select) return;
     const seasons = this.knownSeasons();
     if (this.currentFilterSeason !== 'all') seasons.add(this.currentFilterSeason);
-    const list = [...seasons].sort().reverse();
+    // Newest first, and the tournaments out of season last.
+    const list = [...seasons].filter(s => s !== OFF_SEASON).sort().reverse().concat(seasons.has(OFF_SEASON) ? [OFF_SEASON] : []);
     if (this._seasonList !== list.join()) {
       select.querySelectorAll('option:not([value="all"])').forEach(o => o.remove());
       list.forEach(season => {
         const option = document.createElement("option");
         option.value = season;
-        option.dataset.full = `Temporada ${season}`;
-        option.dataset.short = `Temp. ${season}`;
+        option.dataset.full = seasonTitle(season);
+        option.dataset.short = season === OFF_SEASON ? 'Fuera de temp.' : `Temp. ${season}`;
         select.append(option);
       });
       this._seasonList = list.join();
@@ -135,6 +139,7 @@ const Arena = {
     this.populateSeasonFilter();
     this.renderWelcome();
     this.renderLeagueSettings();
+    this.renderOffSeason();
     this.renderApiKeySummary();
     this.renderHeroMetrics();
     this.renderInsights();

@@ -1,5 +1,5 @@
 // The store's table for a month (night points, side-quest "reto" points, total), read from a picture (Gemini) and checked.
-/* global CONFIG, League, isIsoDate, seasonOf, isStoreNight, tournamentType */
+/* global CONFIG, League, isIsoDate, seasonOf, isStoreNight, isOffSeason, tournamentType */
 /* exported Monthly */
 
 // ══════════════════════════════════════════════════════════════════
@@ -203,7 +203,8 @@ const Monthly = {
   // table (a day's table that nobody scanned), then a tournament of theirs that has no table. A night the person skipped is none.
   // "Has a table" is the league's own test (a row it can read), so this and the league never disagree about which night counts.
   entryFor(iso, entries) {
-    const here = (entries || []).filter(item => item && item.isoDate === iso);
+    // A tournament out of season is not the league's night of that day.
+    const here = (entries || []).filter(item => item && item.isoDate === iso && !isOffSeason(item));
     const own = here.filter(item => item.deck && item.deck !== 'No participó');
     const store = here.filter(isStoreNight);
     const withTable = (item) => League.cleanRows(item.playerResults).length > 0;
@@ -212,7 +213,7 @@ const Monthly = {
 
   // The person's own tournament on a day, whatever else is saved for it: the one with a table first.
   ownFor(iso, entries) {
-    const own = (entries || []).filter(item => item && item.isoDate === iso && item.deck && item.deck !== 'No participó');
+    const own = (entries || []).filter(item => item && item.isoDate === iso && !isOffSeason(item) && item.deck && item.deck !== 'No participó');
     return own.find(item => League.cleanRows(item.playerResults).length > 0) || own[0] || null;
   },
 

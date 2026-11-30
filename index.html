@@ -66,6 +66,11 @@
 
   <main id="main-content">
 
+    <div class="offseason-banner" id="offseason-banner" role="status" hidden>
+      <p class="offseason-text"><b>Modo fuera de temporada.</b> Lo que registres cuenta para tus mazos, no para la liga ni para ninguna temporada.</p>
+      <button class="btn btn-secondary offseason-exit" type="button" onclick="Arena.setOffSeasonMode(false)">Volver a la temporada</button>
+    </div>
+
     <h1 id="page-title" tabindex="-1">Comparador de mazos</h1>
 
     <!-- ═════════════════ TAB 1: COMPARADOR DE MAZOS ═════════════════ -->
@@ -229,7 +234,7 @@
 
     <!-- ═════════════════ TAB 4: REGISTRAR FECHA ═════════════════ -->
     <section class="tab-panel js-tab-panel" id="pg-logger" aria-label="Registrar torneo">
-      <p class="sub">Ingresa tu desempeño para actualizar las estadísticas de tu mazo al instante. Temporada <span id="logger-season-tag"></span>.</p>
+      <p class="sub">Ingresa tu desempeño para actualizar las estadísticas de tu mazo al instante. <span id="logger-season-tag"></span>.</p>
 
       <div class="cols logger">
         <div class="side-col">
@@ -246,6 +251,14 @@
 
         <section class="card card-pad form-col" aria-labelledby="h-form">
           <h2 class="form-title" id="h-form">Resultado del torneo</h2>
+
+          <label class="toggle-row offseason-row" for="log-offseason">
+            <span>
+              <b class="toggle-title">Fuera de temporada</b>
+              <span class="toggle-hint" id="log-offseason-hint"></span>
+            </span>
+            <input class="switch" id="log-offseason" name="log-offseason" type="checkbox" onchange="Arena.toggleLogOffSeason(this)" role="switch" aria-describedby="log-offseason-hint">
+          </label>
 
           <div class="field-row">
             <div class="field">
@@ -479,6 +492,14 @@
               <input id="import-file-input" name="import-file" type="file" accept=".json" hidden onchange="Arena.importJSON(event)" aria-label="Archivo de copia de seguridad (JSON)">
             </section>
 
+            <label class="toggle-row" for="offseason-toggle">
+              <span>
+                <b class="toggle-title">Modo fuera de temporada</b>
+                <span class="toggle-hint" id="offseason-toggle-hint">Para cuando la liga está en pausa: los torneos que registres cuentan para tus mazos, no para la liga ni para la próxima temporada.</span>
+              </span>
+              <input class="switch" id="offseason-toggle" name="offseason-toggle" type="checkbox" onchange="Arena.setOffSeasonMode(this.checked)" role="switch" aria-describedby="offseason-toggle-hint">
+            </label>
+
             <label class="toggle-row" for="test-mode-toggle">
               <span>
                 <b class="toggle-title">Modo de pruebas</b>
@@ -697,6 +718,14 @@
         <label class="field-label" for="ed-notes">Notas de matchups (opcional)</label>
         <input class="input-ctrl" id="ed-notes" name="ed-notes" type="text" autocomplete="off">
       </div>
+
+      <label class="toggle-row" for="ed-offseason">
+        <span>
+          <b class="toggle-title">Fuera de temporada</b>
+          <span class="toggle-hint" id="ed-offseason-hint">Cuenta para tu mazo, no para la liga ni para ninguna temporada.</span>
+        </span>
+        <input class="switch" id="ed-offseason" name="ed-offseason" type="checkbox" role="switch" aria-describedby="ed-offseason-hint">
+      </label>
       <p class="field-error" id="ed-error" role="alert" hidden></p>
 
       <div class="edit-table" id="ed-table" hidden>

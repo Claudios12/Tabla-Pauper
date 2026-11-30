@@ -1,6 +1,6 @@
 // Arena: season end dates and places that qualify, and the backup export and import.
 /* global CONFIG, State, League, countEntries, isStoreNight, localIsoDate, nextSeason, seasonEndBounds, isIsoDate,
-         cleanSeasonEnds, cleanSeasonTop, cleanProfile, cleanNameLinks, cleanMonthsLog, longDate, weekdayName, Arena */
+         cleanSeasonEnds, cleanSeasonTop, cleanProfile, cleanNameLinks, cleanMonthsLog, longDate, weekdayName, OFF_SEASON, isOffSeason, Arena */
 
 Object.assign(Arena, {
   // ─────────────────────────────────────────────────────────────
@@ -125,8 +125,10 @@ Object.assign(Arena, {
     const exportData = {
       version: CONFIG.DATA_VERSION,
       exportDate: new Date().toISOString(),
-      historic: State.historic.filter(item => !isStoreNight(item)),
+      historic: State.historic.filter(item => !isStoreNight(item) && !isOffSeason(item)),
       storeNights: State.historic.filter(isStoreNight),
+      // The tournaments out of season too, for the same reason: a release before the off-season mode never puts them in a season.
+      offSeason: State.historic.filter(item => isOffSeason(item) && !isStoreNight(item)),
       decksList: State.decksList,
       deletedDecks: State.deletedDecks,
       seasonEnds: State.seasonEnds,
@@ -163,7 +165,9 @@ Object.assign(Arena, {
       }
       // The nights made from the store's table come in their own field (older copies have them among the tournaments, or none).
       const nights = Array.isArray(data.storeNights) ? data.storeNights : [];
-      const everything = list.concat(nights);
+      // And the tournaments out of season in theirs: whatever comes in that field is out of season.
+      const off = (Array.isArray(data.offSeason) ? data.offSeason : []).map(item => (item && typeof item === 'object' ? { ...item, season: OFF_SEASON } : item));
+      const everything = list.concat(nights, off);
       if (everything.some(x => !x || typeof x !== 'object' || typeof x.deck !== 'string')) {
         this.toast(`«${file.name}» tiene registros dañados y no se importó. Tus datos siguen intactos.`);
         return;
