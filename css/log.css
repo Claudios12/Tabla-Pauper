@@ -140,6 +140,8 @@
 .wld-legend-item { display: inline-flex; align-items: center; gap: 6px; }
 .wld-legend-mark { width: 8px; height: 8px; border-radius: 50%; }
 .dossier-kpis { margin-block-start: 20px; }
+/* An odd figure out (five in two columns) takes the whole last row instead of leaving a hole. */
+.dossier-kpis > :last-child:nth-child(odd) { grid-column: 1 / -1; }
 
 /* How a deck did against each opponent deck (Detalle por mazo) */
 .matchup-card { margin-block-start: 16px; }

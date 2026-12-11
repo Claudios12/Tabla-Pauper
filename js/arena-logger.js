@@ -42,7 +42,7 @@ Object.assign(Arena, {
       ? `<ul class="log">` + logRowHtml(target, { mode: 'deck', preview: true, showSeason: true }) + `</ul><p class="hint">Tu torneo ya guardado no cambia y no se agrega otro: la tabla solo trae a los demás jugadores.</p>`
       : `<ul class="log">` + logRowHtml({
         date, season, deck: deck || 'Elige un mazo', rank: rank || '—',
-        wl, pts: pts === '' ? '—' : pts, notes: val("log-notes")
+        wl, pts: pts === '' ? '—' : pts, notes: val("log-notes"), players: val("log-players")
       }, { mode: 'deck', preview: true, showSeason: true }) + `</ul>`;
 
     // What Save will store, in the bar that stays on screen while the form scrolls on a phone.
@@ -213,6 +213,17 @@ Object.assign(Arena, {
       rankVal = "—";
     }
 
+    // Players: optional, a whole number that can hold the person's own place (it weighs the place: 5° de 30 beats 5° de 8)
+    const playersRaw = val("log-players");
+    let playersVal = null;
+    if (playersRaw) {
+      const n = Number(playersRaw);
+      const place = parseInt(rankVal, 10);
+      if (!Number.isInteger(n) || n < 2 || n > CONFIG.LEAGUE.MAX_PLAYERS) fail("log-players", `Escribe cuántos jugaron, de 2 a ${CONFIG.LEAGUE.MAX_PLAYERS}.`);
+      else if (Number.isInteger(place) && place > n) fail("log-players", `Quedaste ${place}°: tuvo que haber al menos ${place} jugadores.`);
+      else playersVal = n;
+    }
+
     // Record: whole numbers, a believable number of rounds
     const whole = (id) => { const raw = val(id); if (raw === '') return 0; const n = Number(raw); return Number.isInteger(n) ? n : NaN; };
     const w = whole("log-w"), l = whole("log-l"), d = whole("log-d");
@@ -264,6 +275,8 @@ Object.assign(Arena, {
       type: tournamentType(ptsVal),
       notes: val("log-notes")
     };
+    // How many played, when typed: an optional field (Analytics.fieldSize reads it, else counts the night's table).
+    if (playersVal !== null) entry.players = playersVal;
     // Only what the General tab adds up is stored: the name, the points and, when it was read cleanly, the record.
     // The rounds marked during the night go with it (see addRound): an optional field, read only through cleanRounds.
     const rounds = this.hasDraftRounds() ? cleanRounds(this._draft.rounds) : [];
@@ -303,7 +316,7 @@ Object.assign(Arena, {
     this.historyDeck = 'all';
     this.refreshAll();
 
-    ["log-rank", "log-w", "log-l", "log-d", "log-pts", "log-notes", "log-custom-deck"].forEach(id => {
+    ["log-rank", "log-players", "log-w", "log-l", "log-d", "log-pts", "log-notes", "log-custom-deck"].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.value = "";
     });

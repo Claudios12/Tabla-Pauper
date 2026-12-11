@@ -1,5 +1,5 @@
 // Arena: the Historial list and its deck filter.
-/* global State, Analytics, League, plural, countEntries, esc, TRASH_ICON, deckInfo, deckNameHtml, logRowHtml, isStoreNight, isIsoDate, tournamentType, seasonOf, seasonTitle, seasonWords, isOffSeason, OFF_SEASON, Arena */
+/* global CONFIG, State, Analytics, League, plural, countEntries, esc, TRASH_ICON, deckInfo, deckNameHtml, logRowHtml, isStoreNight, isIsoDate, tournamentType, seasonOf, seasonTitle, seasonWords, isOffSeason, OFF_SEASON, Arena */
 
 Object.assign(Arena, {
   // ─────────────────────────────────────────────────────────────
@@ -56,6 +56,12 @@ Object.assign(Arena, {
     document.getElementById("ed-deck").innerHTML = decks.map(deck => `<option value="${esc(deck)}">${esc(deckInfo(deck).name)}</option>`).join('');
     document.getElementById("ed-deck").value = item.deck;
     document.getElementById("ed-rank").value = /^\d/.test(String(item.rank)) ? parseInt(item.rank, 10) : '';
+    // How many played: what the person typed, else empty with the table's count named (the score counts it until one is typed).
+    const field = Analytics.fieldSize(item);
+    document.getElementById("ed-field").value = field && field.from === 'typed' ? field.n : '';
+    document.getElementById("ed-field-hint").textContent = field && field.from === 'table'
+      ? `Vacío: se cuentan los ${field.n} jugadores de la tabla de esta noche. Escríbelo si la tabla no los trae a todos.`
+      : 'Le da peso a tu puesto: quedar 5° de 30 vale más que 5° de 8.';
     const [w, l, d] = String(item.wl || '').split('-');
     document.getElementById("ed-w").value = w ?? '';
     document.getElementById("ed-l").value = l ?? '';
@@ -162,6 +168,10 @@ Object.assign(Arena, {
     const val = (id) => document.getElementById(id).value.trim();
     const rankRaw = val("ed-rank");
     if (rankRaw && (!/^\d{1,3}\s*[°º]?$/.test(rankRaw) || parseInt(rankRaw, 10) < 1)) return this.showEditError("Escribe solo el número de tu puesto, por ejemplo 3.", "ed-rank");
+    const fieldRaw = val("ed-field");
+    const field = fieldRaw === '' ? null : Number(fieldRaw);
+    if (field !== null && (!Number.isInteger(field) || field < 2 || field > CONFIG.LEAGUE.MAX_PLAYERS)) return this.showEditError(`Escribe cuántos jugaron, de 2 a ${CONFIG.LEAGUE.MAX_PLAYERS}.`, "ed-field");
+    if (field !== null && rankRaw && parseInt(rankRaw, 10) > field) return this.showEditError(`Quedaste ${parseInt(rankRaw, 10)}°: tuvo que haber al menos ${parseInt(rankRaw, 10)} jugadores.`, "ed-field");
     const whole = (id) => { const raw = val(id); if (raw === '') return 0; const n = Number(raw); return Number.isInteger(n) ? n : NaN; };
     const w = whole("ed-w"), l = whole("ed-l"), d = whole("ed-d");
     if ([w, l, d].some(n => Number.isNaN(n) || n < 0 || n > 20)) return this.showEditError("Cada valor del récord va de 0 a 20.", "ed-w");
@@ -183,6 +193,8 @@ Object.assign(Arena, {
     else if (table) delete item.playerResults;
     item.deck = document.getElementById("ed-deck").value;
     item.rank = rankRaw ? `${parseInt(rankRaw, 10)}°` : "—";
+    if (field !== null) item.players = field;
+    else delete item.players;
     item.wl = `${w}-${l}-${d}`;
     item.pts = pts;
     item.type = tournamentType(pts);
