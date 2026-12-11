@@ -47,3 +47,16 @@ test('every rival counts once: a big night weighs more, and the rows add up to t
   assert.strictEqual(A.computeDeckStats('Elves', entries).beatRate, (8 / 9) * 100);
   assert.strictEqual(A.computeDeckStats('Faeries', entries).beatRate, null, 'no tournaments, no figure');
 });
+
+test('a screenshot says how many played: the rows read, or the last place printed when a row was missed', () => {
+  const A = boot().Analytics;
+  const rows = n => Array.from({ length: n }, (_, i) => ({ name: `Jugador S${i}`, rank: i + 1, pts: 9 - (i % 4) }));
+  assert.strictEqual(A.tableField(rows(14)), 14);
+  const missed = rows(14).filter(row => row.rank !== 6);
+  assert.strictEqual(A.tableField(missed), 14, 'a row the reader missed still played');
+  assert.strictEqual(A.tableField([...rows(5), { name: 'Jugador S9', rank: null, pts: 3 }]), 6, 'a row with no place counts by its name');
+  assert.strictEqual(A.tableField([{ name: '', rank: null, pts: null }, { name: 'Jugador S1', rank: null, pts: 3 }]), null, 'one player is no tournament');
+  assert.strictEqual(A.tableField([]), null);
+  assert.strictEqual(A.tableField('basura'), null);
+  assert.strictEqual(A.tableField([{ name: 'Jugador S1', rank: 900 }, { name: 'Jugador S2', rank: 2 }]), null, 'past the most a tournament can have');
+});

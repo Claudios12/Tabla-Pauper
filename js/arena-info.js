@@ -47,7 +47,7 @@ const STAT_INFO = Object.freeze({
   beatRate: {
     title: 'Rivales superados',
     what: 'Tu puesto según cuántos jugaron: de los rivales de cada torneo, a qué parte dejaste por debajo. Un mismo puesto vale más en un torneo grande: 5° de 30 es superar a 25 de 29 rivales (86 %), 5° de 8 es superar a 3 de 7 (43 %). Ganar el torneo es el 100 % y quedar último el 0 %.',
-    how: 'En cada torneo con puesto y número de jugadores: rivales superados = jugadores − tu puesto, y rivales = jugadores − 1. Se suman los de todos los torneos y se divide: rivales superados ÷ rivales. Así cada rival cuenta una vez, y una noche con más jugadores pesa más que una pequeña. El número de jugadores es el que escribiste al guardar o editar el torneo; si no lo escribiste, el de la tabla de jugadores de esa noche. Un torneo sin puesto o sin número de jugadores no cuenta aquí.'
+    how: 'En cada torneo con puesto y número de jugadores: rivales superados = jugadores − tu puesto, y rivales = jugadores − 1. Se suman los de todos los torneos y se divide: rivales superados ÷ rivales. Así cada rival cuenta una vez, y una noche con más jugadores pesa más que una pequeña. El número de jugadores es el que escribiste al guardar o editar el torneo; si no lo escribiste, el de la tabla de jugadores de esa noche. Al subir la captura de la clasificación, el campo se llena solo con los jugadores que se leyeron (o con el último puesto, si es mayor) y puedes corregirlo; si la tabla se suma a un torneo ya guardado, ese torneo toma el número de la captura cuando muestra más jugadores que su tabla. Un torneo sin puesto o sin número de jugadores no cuenta aquí.'
   },
   top48: {
     title: 'Top 4 / Top 8',

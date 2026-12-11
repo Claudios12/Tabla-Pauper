@@ -110,6 +110,16 @@ const Analytics = {
     return fits(rows) ? { n: rows, from: 'table' } : null;
   },
 
+  // How many played, as a screenshot shows it: the rows read with a name, or the last place printed when it is bigger (a row the
+  // reader missed still played). Null under 2 or past the most a tournament can have.
+  tableField(rows) {
+    const list = (Array.isArray(rows) ? rows : []).filter(row => row && typeof row === 'object');
+    const named = list.filter(row => typeof row.name === 'string' && row.name.trim()).length;
+    const last = list.reduce((top, row) => (Number.isInteger(row.rank) && row.rank > top ? row.rank : top), 0);
+    const n = Math.max(named, last);
+    return n >= 2 && n <= CONFIG.LEAGUE.MAX_PLAYERS ? n : null;
+  },
+
   // A place weighed by how many played: of the other players that night (field − 1), how many finished below the person
   // (field − place). 1st is always all of them and last none, so the same place is worth more in a bigger tournament ("5° de 30"
   // beats 25 of 29 rivals, 86 %; "5° de 8" beats 3 of 7, 43 %). Null without a place or a field size.

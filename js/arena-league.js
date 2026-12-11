@@ -746,6 +746,7 @@ Object.assign(Arena, {
     const was = this.scanTarget();
     this._scanChoice = select.value === 'new' ? 'new' : State.historic[Number(select.value)];
     const target = this.scanTarget();
+    this.syncPlayersFromScan();
     if (!target) this.fillFormFromScan();
     else {
       if (!was) this.clearFormScanFill();
@@ -813,6 +814,15 @@ Object.assign(Arena, {
     const kept = { rows: this._scanned.map(row => ({ ...row, flags: [...row.flags] })), notes: { ...this._scanNotes }, pictures: [...this._scanPictures] };
     const merged = League.mergeStored(entry.playerResults || [], incoming);
     entry.playerResults = merged.rows;
+    // How many played, from the screenshot: written on the tournament when the picture shows more than its table holds (a row the
+    // reader missed still played), and never below a count already there. The table itself is counted anyway (Analytics.fieldSize).
+    const shown = Analytics.tableField(this._scanned);
+    const place = Analytics.parseRankNumber(entry.rank);
+    const had = Analytics.fieldSize(entry);
+    const counted = Math.max(shown || 0, merged.rows.length);
+    const raise = counted >= 2 && counted <= CONFIG.LEAGUE.MAX_PLAYERS && (place === null || place <= counted)
+      && (had ? counted > had.n : counted > merged.rows.length);
+    if (raise) entry.players = counted;
     // A night made from the store's table for this day gives way to the tournament's own table, and brings what it lacks.
     // (Not for a tournament out of season: the store's night stays the league's.)
     const madeNight = isOffSeason(entry) ? null : State.historic.find(item => isStoreNight(item) && item.isoDate === entry.isoDate);
@@ -830,7 +840,8 @@ Object.assign(Arena, {
     const mine = incoming.find(row => League.isMyName(row.name));
     const apart = mine && Number.isFinite(Number(entry.pts)) && mine.pts !== Number(entry.pts)
       ? ` La captura te da ${mine.pts} pts y tu torneo dice ${entry.pts}: tus números no cambiaron.` : '';
-    this.notify(`${moved}; su tabla ahora tiene ${plural(merged.rows.length, 'jugador', 'jugadores')}. Tu torneo no se duplicó.${clash}${apart}`, {
+    const crowd = raise ? ` Según la captura jugaron ${counted}: así queda en el torneo.` : '';
+    this.notify(`${moved}; su tabla ahora tiene ${plural(merged.rows.length, 'jugador', 'jugadores')}. Tu torneo no se duplicó.${crowd}${clash}${apart}`, {
       action: {
         label: 'Deshacer',
         run: () => {
@@ -861,7 +872,25 @@ Object.assign(Arena, {
     el.hidden = notes.length === 0;
   },
 
+  // "Jugadores en el torneo" follows the screenshot: it takes how many the table read shows (Analytics.tableField) while the field
+  // is empty or still holds what the last reading put there; a number the person typed is never overwritten. A table that goes to
+  // a tournament already saved fills nothing (mergeIntoSaved gives that tournament its count).
+  syncPlayersFromScan() {
+    const field = document.getElementById("log-players");
+    if (!field) return;
+    const n = this._scanned.length && !this.scanTarget() ? Analytics.tableField(this._scanned) : null;
+    const auto = this._playersAuto;
+    if (field.value !== '' && (auto === null || auto === undefined || String(field.value) !== String(auto))) return;
+    field.value = n === null ? '' : n;
+    this._playersAuto = n;
+    const hint = document.getElementById("log-players-hint");
+    if (hint) hint.textContent = n === null
+      ? 'Le da peso a tu puesto: quedar 5° de 30 vale más que 5° de 8. Si lo dejas vacío y subes la tabla de la noche, se cuentan sus jugadores.'
+      : `Leído de la captura: ${n} jugadores (las filas leídas, o el último puesto si es mayor). Corrígelo si no es así.`;
+  },
+
   renderScanned(open = false) {
+    this.syncPlayersFromScan();
     const box = document.getElementById("ocr-found");
     if (!box) return;
     const rows = this._scanned;
