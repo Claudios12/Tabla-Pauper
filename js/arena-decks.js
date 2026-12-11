@@ -133,6 +133,7 @@ Object.assign(Arena, {
           <td class="key">${nf1.format(stat.ppg)}</td>
           <td>${stat.avgRank ? nf1.format(stat.avgRank) + '°' : '—'}</td>
           <td class="key">${stat.bestRank ? stat.bestRank + '°' : '—'}</td>
+          <td title="${stat.beatRate !== null ? `${stat.beaten} de ${stat.rivals} rivales en ${plural(stat.sharedCount, 'torneo', 'torneos')}` : 'Sin torneos con puesto y número de jugadores'}">${stat.beatRate !== null ? pct(stat.beatRate) : '—'}</td>
           <td>${stat.top4Count} / ${stat.top8Count}</td>
         </tr>`;
       }).join('');
@@ -407,6 +408,7 @@ Object.assign(Arena, {
             ${figure('Pts por torneo', stat.count ? nf1.format(stat.ppg) : '—', 'ppt', stat.count)}
             ${figure('Mejor posición', stat.bestRank ? stat.bestRank + '°' : '—', 'bestRank', stat.bestRank)}
             ${figure('Posición promedio', stat.avgRank ? nf1.format(stat.avgRank) + '°' : '—', 'avgRank', stat.avgRank)}
+            ${figure('Rivales superados', stat.beatRate !== null ? pct(stat.beatRate) : '—', 'beatRate', stat.beatRate !== null)}
           </div>
         </section>
 

@@ -146,13 +146,16 @@ function logRowHtml(item, opts = {}) {
   const mode = opts.mode || 'deck';
   const date = esc(item.date);
   const notes = item.notes ? esc(item.notes) : '';
+  // How many played, when known: it is what gives the place its weight ("5° de 30" is not "5° de 8").
+  const field = store || skipped ? null : Analytics.fieldSize(item);
+  const crowd = field ? `${nf0.format(field.n)} jugadores` : '';
   let title, sub;
   if (mode === 'date') {
     title = `<span class="title-text">${date}</span>`;
-    sub = notes || (opts.showSeason ? esc(seasonWords(item.season || '')) : '');
+    sub = [crowd, notes || (opts.showSeason ? esc(seasonWords(item.season || '')) : '')].filter(Boolean).join(' · ');
   } else {
     title = deckNameHtml(item.deck);
-    sub = [date, opts.showSeason ? esc(seasonWords(item.season || '')) : '', notes].filter(Boolean).join(' · ');
+    sub = [date, opts.showSeason ? esc(seasonWords(item.season || '')) : '', crowd, notes].filter(Boolean).join(' · ');
   }
   const pts = item.pts === '—' || item.pts === undefined || item.pts === null ? '—' : `${nf0.format(Number(item.pts))} pts`;
   const pencil = opts.delIdx !== undefined && !store
