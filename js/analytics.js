@@ -95,6 +95,29 @@ const Analytics = {
     return isNaN(d.getTime()) ? new Date() : d;
   },
 
+  // How many played the tournament: the number the person typed (`players`, optional), else the rows of that night's saved table
+  // (everyone on the standings screen, the person included). A count smaller than the person's own place, or under 2, cannot be
+  // that night's, so it is not believed. { n, from: 'typed' | 'table' }, or null when it is not known.
+  fieldSize(entry) {
+    if (!entry || typeof entry !== 'object') return null;
+    const rank = this.parseRankNumber(entry.rank);
+    const fits = (n) => Number.isInteger(n) && n >= 2 && n <= CONFIG.LEAGUE.MAX_PLAYERS && (rank === null || rank <= n);
+    const typed = entry.players === null || entry.players === undefined || entry.players === '' ? NaN : Number(entry.players);
+    if (fits(typed)) return { n: typed, from: 'typed' };
+    const rows = Array.isArray(entry.playerResults)
+      ? entry.playerResults.filter(row => row && typeof row === 'object' && typeof row.name === 'string' && row.name.trim()).length
+      : 0;
+    return fits(rows) ? { n: rows, from: 'table' } : null;
+  },
+
+  // A place weighed by how many played: of the other players that night (field − 1), how many finished below the person
+  // (field − place). 1st is always all of them and last none, so the same place is worth more in a bigger tournament ("5° de 30"
+  // beats 25 of 29 rivals, 86 %; "5° de 8" beats 3 of 7, 43 %). Null without a place or a field size.
+  placeShare(rank, field) {
+    if (!Number.isInteger(rank) || !Number.isInteger(field) || field < 2 || rank < 1 || rank > field) return null;
+    return { beaten: field - rank, rivals: field - 1, rate: ((field - rank) / (field - 1)) * 100 };
+  },
+
   // Comprehensive Deck Statistics Calculation
   // Where the figures of computeDeckStats come from, tournament by tournament ("¿De dónde sale?"): the same tournaments (a deck's,
   // or every deck's with deckName null; never a night of "No participó"), read the same way, so the sums always give the figure on
@@ -107,6 +130,8 @@ const Analytics = {
       .map(e => {
         const parsed = this.parseWLD(e.wl);
         const typed = e.pts !== null && e.pts !== undefined && e.pts !== '' && !isNaN(Number(e.pts));
+        const rank = this.parseRankNumber(e.rank);
+        const field = this.fieldSize(e);
         return {
           entry: e,
           w: parsed ? parsed.w : null,
@@ -114,7 +139,9 @@ const Analytics = {
           d: parsed ? parsed.d : null,
           pts: typed ? Number(e.pts) : (parsed ? this.calculatePoints(parsed.w, parsed.d) : 0),
           ptsFrom: typed ? 'typed' : (parsed ? 'record' : 'none'),
-          rank: this.parseRankNumber(e.rank)
+          rank,
+          field,
+          share: field ? this.placeShare(rank, field.n) : null
         };
       })
       .sort((a, b) => this.parseDate(b.entry.date, b.entry.season, b.entry) - this.parseDate(a.entry.date, a.entry.season, a.entry));
@@ -122,11 +149,12 @@ const Analytics = {
 
   // The sums of those rows: what every figure is made of.
   explainTotals(rows) {
-    const t = { count: rows.length, w: 0, l: 0, d: 0, pts: 0, ranks: [] };
+    const t = { count: rows.length, w: 0, l: 0, d: 0, pts: 0, ranks: [], beaten: 0, rivals: 0, shares: 0 };
     rows.forEach(row => {
       if (row.w !== null) { t.w += row.w; t.l += row.l; t.d += row.d; }
       t.pts += row.pts;
       if (row.rank !== null) t.ranks.push(row.rank);
+      if (row.share) { t.beaten += row.share.beaten; t.rivals += row.share.rivals; t.shares++; }
     });
     t.matches = t.w + t.l + t.d;
     return t;
@@ -146,6 +174,10 @@ const Analytics = {
     const rankList = [];
     let top4Count = 0;
     let top8Count = 0;
+    // Rivals beaten and rivals faced, over the tournaments that have both a place and a field size.
+    let beaten = 0;
+    let rivals = 0;
+    let sharedCount = 0;
 
     deckEntries.forEach(item => {
       // Points: Use recorded pts when genuinely set; fall back to WLD calc
@@ -171,6 +203,13 @@ const Analytics = {
         if (r <= 4) top4Count++;
         if (r <= 8) top8Count++;
       }
+      const field = this.fieldSize(item);
+      const share = field ? this.placeShare(r, field.n) : null;
+      if (share) {
+        beaten += share.beaten;
+        rivals += share.rivals;
+        sharedCount++;
+      }
     });
 
     const totalMatches = totalWins + totalLosses + totalDraws;
@@ -187,6 +226,9 @@ const Analytics = {
     // Average and Best Rank
     const avgRank = rankList.length > 0 ? (rankList.reduce((a, b) => a + b, 0) / rankList.length) : null;
     const bestRank = rankList.length > 0 ? Math.min(...rankList) : null;
+
+    // Rivals beaten: every rival of every tournament counts once, so a big night weighs more than a small one.
+    const beatRate = rivals > 0 ? (beaten / rivals) * 100 : null;
 
     // Form (Recent 5 tourneys chronologically)
     const sortedDeckEntries = [...deckEntries].sort((a, b) => {
@@ -220,6 +262,10 @@ const Analytics = {
       ppg,
       avgRank,
       bestRank,
+      beaten,
+      rivals,
+      sharedCount,
+      beatRate,
       top4Count,
       top8Count,
       recentForm,

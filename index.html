@@ -152,7 +152,7 @@
       <p class="empty" id="matrix-empty" hidden>Sin torneos todavía. La matriz aparece cuando registres el primero.</p>
       <div class="table-wrap" id="matrix-wrap" role="region" aria-label="Matriz comparativa de mazos" tabindex="0">
         <table class="comp-table">
-          <caption>Comparación de mazos: torneos, partidas, % de victorias, efectividad, puntos y posiciones</caption>
+          <caption>Comparación de mazos: torneos, partidas, % de victorias, efectividad, puntos, posiciones y rivales superados</caption>
           <thead>
             <tr>
               <th scope="col">Mazo</th>
@@ -164,6 +164,7 @@
               <th scope="col"><span class="th-info">Pts por torneo<button class="info-btn" type="button" onclick="Arena.showInfo('ppt', this)" aria-haspopup="dialog" aria-label="Qué es «Pts por torneo» y cómo se calcula"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg></button></span></th>
               <th scope="col"><span class="th-info">Pos. prom.<button class="info-btn" type="button" onclick="Arena.showInfo('avgRank', this)" aria-haspopup="dialog" aria-label="Qué es «Pos. prom.» y cómo se calcula"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg></button></span></th>
               <th scope="col"><span class="th-info">Mejor pos.<button class="info-btn" type="button" onclick="Arena.showInfo('bestRank', this)" aria-haspopup="dialog" aria-label="Qué es «Mejor pos.» y cómo se calcula"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg></button></span></th>
+              <th scope="col"><span class="th-info">Rivales superados<button class="info-btn" type="button" onclick="Arena.showInfo('beatRate', this)" aria-haspopup="dialog" aria-label="Qué es «Rivales superados» y cómo se calcula"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg></button></span></th>
               <th scope="col"><span class="th-info">Top 4 / Top 8<button class="info-btn" type="button" onclick="Arena.showInfo('top48', this)" aria-haspopup="dialog" aria-label="Qué es «Top 4 / Top 8» y cómo se calcula"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg></button></span></th>
             </tr>
           </thead>
@@ -295,6 +296,13 @@
               <label class="field-label" for="log-rank">Puesto final</label>
               <input class="input-ctrl" id="log-rank" name="log-rank" type="text" inputmode="numeric" placeholder="Ej.: 3" autocomplete="off" aria-describedby="err-log-rank">
               <span class="field-error js-field-error" id="err-log-rank" hidden></span>
+            </div>
+
+            <div class="field">
+              <label class="field-label" for="log-players">Jugadores en el torneo (opcional)</label>
+              <input class="input-ctrl" id="log-players" name="log-players" type="number" min="2" max="200" inputmode="numeric" placeholder="Ej.: 24" autocomplete="off" aria-describedby="err-log-players log-players-hint">
+              <span class="hint" id="log-players-hint">Le da peso a tu puesto: quedar 5° de 30 vale más que 5° de 8. Si lo dejas vacío y subes la tabla de la noche, se cuentan sus jugadores.</span>
+              <span class="field-error js-field-error" id="err-log-players" hidden></span>
             </div>
           </div>
 
@@ -691,6 +699,11 @@
       <div class="field">
         <label class="field-label" for="ed-rank">Puesto final</label>
         <input class="input-ctrl" id="ed-rank" name="ed-rank" type="text" inputmode="numeric" placeholder="Ej.: 3" autocomplete="off" aria-describedby="ed-error">
+      </div>
+      <div class="field">
+        <label class="field-label" for="ed-field">Jugadores en el torneo (opcional)</label>
+        <input class="input-ctrl" id="ed-field" name="ed-field" type="number" min="2" max="200" inputmode="numeric" placeholder="Ej.: 24" autocomplete="off" aria-describedby="ed-error ed-field-hint">
+        <span class="hint" id="ed-field-hint"></span>
       </div>
       <fieldset class="field">
         <legend class="field-label">Récord de partidas</legend>

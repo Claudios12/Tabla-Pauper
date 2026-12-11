@@ -32,7 +32,9 @@ const CONFIG = {
     // judged against it, so a bigger real figure seen in the results replaces it.
     MAX_NIGHT_PTS: 15,
     // How many times the rest of the season is played out to estimate the chance of missing the top.
-    RISK_RUNS: 3000
+    RISK_RUNS: 3000,
+    // The most players one tournament can have when the person types how many came (a believable night, not a typo).
+    MAX_PLAYERS: 200
   },
   // Standard MTG Benchmarks
   BENCHMARKS: {

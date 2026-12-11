@@ -54,7 +54,7 @@ Object.assign(Arena, {
   // ─────────────────────────────────────────────────────────────
   // "¿DE DÓNDE SALE?": a figure, tapped, shows its sum and the tournaments it is made of
   // ─────────────────────────────────────────────────────────────
-  // kind: 'winrate', 'mp', 'ppt', 'count', 'avgRank' or 'bestRank'; deck: a deck's name, or '' for every deck. The rows and sums
+  // kind: 'winrate', 'mp', 'ppt', 'count', 'avgRank', 'bestRank' or 'beatRate'; deck: a deck's name, or '' for every deck. The rows and sums
   // are Analytics.explainRows / explainTotals over the season on screen, the very tournaments the figure was worked out from,
   // and the figure is written the way its card writes it, so the dialog never shows another number.
   explainFigure(kind, deck, opener) {
@@ -93,6 +93,18 @@ Object.assign(Arena, {
       title = `Torneos${where}: ${n(t.count)}`;
       sum = deck ? `Todos los torneos que guardaste con este mazo${this.inSeason()}.` : `Todos los torneos que guardaste${this.inSeason()}, con cualquier mazo.`;
       notes.push('Las noches en que no jugaste («No participó») y las noches creadas con la tabla del mes de la tienda no cuentan.');
+    } else if (kind === 'beatRate') {
+      const shown = t.rivals ? pct((t.beaten / t.rivals) * 100) : '—';
+      const used = rows.filter(row => row.share);
+      const parts = (list) => (list.length > 12 ? `${list.slice(0, 12).join(' + ')} + …` : list.join(' + '));
+      title = `Rivales superados${where}: ${shown}`;
+      sum = !t.rivals ? 'Ningún torneo tiene a la vez tu puesto y cuántos jugaron.'
+        : `Superaste a ${n(t.beaten)} de ${plural(t.rivals, 'rival', 'rivales')} en ${plural(t.shares, 'torneo', 'torneos')}: (${parts(used.map(row => row.share.beaten))}) ÷ (${parts(used.map(row => row.share.rivals))}) = ${n(t.beaten)} ÷ ${n(t.rivals)} = ${shown}`;
+      notes.push('En cada torneo, rivales superados = jugadores − tu puesto, y rivales = jugadores − 1. Cada rival cuenta una vez, así que una noche grande pesa más que una pequeña.');
+      const fromTable = used.filter(row => row.field.from === 'table').length;
+      if (fromTable) notes.push(`En ${plural(fromTable, 'torneo', 'torneos')} no escribiste cuántos jugaron y se cuentan los jugadores de la tabla de esa noche: ${fromTable === 1 ? 'va marcado' : 'van marcados'} con *. Si la tabla no los trae a todos, escríbelo con el lápiz del torneo.`);
+      const left = rows.length - used.length;
+      if (left) notes.push(`${plural(left, 'torneo no tiene', 'torneos no tienen')} puesto o número de jugadores y no ${left === 1 ? 'cuenta' : 'cuentan'} aquí.`);
     } else {
       const avg = t.ranks.length ? t.ranks.reduce((a, b) => a + b, 0) / t.ranks.length : null;
       const best = t.ranks.length ? Math.min(...t.ranks) : null;
@@ -117,16 +129,26 @@ Object.assign(Arena, {
       return String(row.pts);
     };
     const quiet = (yes) => (yes ? ' class="is-out"' : '');
+    // For "Rivales superados" the place says out of how many, and one more column says the rivals beaten that night.
+    const weighed = kind === 'beatRate';
+    const place = (row) => {
+      if (row.rank === null) return '—';
+      if (!weighed || !row.field) return `${row.rank}°`;
+      return `${row.rank}° de ${row.field.n}${row.field.from === 'table' ? '*<span class="visually-hidden"> (jugadores contados en la tabla)</span>' : ''}`;
+    };
     const body = rows.map(row => {
       // What does not go into this figure is greyed (a tournament with no record for a rate, no place for a position).
-      const out = ((kind === 'winrate' || kind === 'mp') && row.w === null) || ((kind === 'avgRank' || kind === 'bestRank') && row.rank === null);
+      const out = ((kind === 'winrate' || kind === 'mp') && row.w === null) || ((kind === 'avgRank' || kind === 'bestRank') && row.rank === null)
+        || (weighed && !row.share);
       return `<tr${quiet(out)}><th scope="row">${esc(row.entry.date)}</th>${showDeck ? `<td class="explain-deck">${esc(deckInfo(row.entry.deck).name)}</td>` : ''}`
-        + `<td>${row.w === null ? '—' : `${row.w}-${row.l}-${row.d}`}</td><td>${mark(row)}</td><td>${row.rank === null ? '—' : `${row.rank}°`}</td></tr>`;
+        + `<td>${row.w === null ? '—' : `${row.w}-${row.l}-${row.d}`}</td><td>${mark(row)}</td><td>${place(row)}</td>`
+        + (weighed ? `<td>${row.share ? `${row.share.beaten} de ${row.share.rivals}` : '—'}</td>` : '') + `</tr>`;
     }).join('');
-    const foot = rows.length ? `<tfoot><tr><th scope="row">Total</th>${showDeck ? '<td></td>' : ''}<td>${t.w}-${t.l}-${t.d}</td><td>${n(t.pts)}</td><td></td></tr></tfoot>` : '';
+    const foot = rows.length ? `<tfoot><tr><th scope="row">Total</th>${showDeck ? '<td></td>' : ''}<td>${t.w}-${t.l}-${t.d}</td><td>${n(t.pts)}</td><td></td>`
+      + (weighed ? `<td>${t.rivals ? `${n(t.beaten)} de ${n(t.rivals)}` : '—'}</td>` : '') + `</tr></tfoot>` : '';
     document.getElementById("ex-table").innerHTML = !rows.length ? '' : `<div class="table-wrap explain-wrap" role="region" aria-label="Los torneos que forman esta cifra" tabindex="0"><table class="month-grid explain-grid">`
       + `<caption>Los torneos que forman esta cifra, del más reciente al más antiguo</caption>`
-      + `<thead><tr><th scope="col">Fecha</th>${showDeck ? '<th scope="col">Mazo</th>' : ''}<th scope="col">Récord</th><th scope="col">Pts</th><th scope="col">Puesto</th></tr></thead>`
+      + `<thead><tr><th scope="col">Fecha</th>${showDeck ? '<th scope="col">Mazo</th>' : ''}<th scope="col">Récord</th><th scope="col">Pts</th><th scope="col">Puesto</th>${weighed ? '<th scope="col">Rivales superados</th>' : ''}</tr></thead>`
       + `<tbody>${body}</tbody>${foot}</table></div>`;
     dialog.showModal();
   },
